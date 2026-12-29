@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Fuel Route Optimizer</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <style>
+        :root {
+            color-scheme: light;
+            --ink: #1b2430;
+            --muted: #5c6b7a;
+            --line: #d7dee6;
+            --panel: #f7f5f1;
+            --accent: #0f6e56;
+            --stop: #b45309;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: Georgia, "Times New Roman", serif;
+            color: var(--ink);
+            background: #eef2f5;
+        }
+        header {
+            padding: 20px 24px 8px;
+        }
+        h1 { margin: 0 0 6px; font-size: 28px; }
+        p { margin: 0; color: var(--muted); }
+        form {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+            gap: 12px;
+            padding: 16px 24px 20px;
+        }
+        label { display: block; font-size: 13px; margin-bottom: 4px; color: var(--muted); }
+        input, button {
+            width: 100%;
+            min-width: 0;
+            padding: 10px 12px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            font: inherit;
+        }
+        button {
+            width: auto;
+            min-width: 140px;
+            background: var(--accent);
+            color: white;
+            border-color: var(--accent);
+            cursor: pointer;
+            align-self: end;
+        }
+        .layout {
+            display: grid;
+            grid-template-columns: minmax(280px, 360px) 1fr;
+            min-height: calc(100vh - 168px);
+        }
+        #map { min-height: 640px; height: calc(100vh - 210px); }
+        aside {
+            background: var(--panel);
+            border-top: 1px solid var(--line);
+            padding: 20px;
+            overflow: auto;
+        }
+        .stat { margin: 0 0 10px; }
+        .stat strong { display: block; font-size: 22px; }
+        ol { padding-left: 18px; }
+        li { margin-bottom: 12px; }
+        .error { color: #9f1239; }
+        @media (max-width: 860px) {
+            form, .layout { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Fuel Route Optimizer</h1>
+        <p>USA driving routes with cost-effective fuel stops for a 500-mile, 10 mpg vehicle.</p>
+    </header>
+    <form id="route-form">
+        <div>
+            <label for="start">Start</label>
+            <input id="start" name="start" value="{{ start }}" placeholder="Chicago, IL">
+        </div>
+        <div>
+            <label for="finish">Finish</label>
+            <input id="finish" name="finish" value="{{ finish }}" placeholder="Dallas, TX">
+        </div>
+        <button type="submit">Plan route</button>
+    </form>
+    <div class="layout">
+        <aside>
+            <div id="status" class="stat">Enter two USA locations to plan a route.</div>
+            <div id="summary"></div>
+            <ol id="stops"></ol>
+        </aside>
+        <div id="map"></div>
+    </div>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const map = L.map("map").setView([39.5, -98.35], 4);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 18,
+            attribution: "&copy; OpenStreetMap contributors"
+        }).addTo(map);
+
+        let routeLayer = null;
+        let markers = [];
+
+        function clearMap() {
+            if (routeLayer) {
+                map.removeLayer(routeLayer);
+                routeLayer = null;
+            }
+            markers.forEach((marker) => map.removeLayer(marker));
+            markers = [];
+        }
+
+        function renderPlan(plan) {
+            clearMap();
+            const coords = plan.route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+            routeLayer = L.polyline(coords, { color: "#0f6e56", weight: 4 }).addTo(map);
+            map.invalidateSize();
+            map.fitBounds(routeLayer.getBounds(), { padding: [24, 24] });
+
+            const startMarker = L.marker([plan.start.latitude, plan.start.longitude]).addTo(map);
+            startMarker.bindPopup("Start: " + plan.start.label);
+            const finishMarker = L.marker([plan.finish.latitude, plan.finish.longitude]).addTo(map);
+            finishMarker.bindPopup("Finish: " + plan.finish.label);
+            markers.push(startMarker, finishMarker);
+
+            plan.fuel_stops.forEach((stop, index) => {
+                const marker = L.circleMarker([stop.latitude, stop.longitude], {
+                    radius: 8,
+                    color: "#b45309",
+                    fillColor: "#f59e0b",
+                    fillOpacity: 0.9
+                }).addTo(map);
+                marker.bindPopup(
+                    `<strong>Stop ${index + 1}: ${stop.name}</strong><br>` +
+                    `${stop.city}, ${stop.state}<br>` +
+                    `$${stop.retail_price.toFixed(3)}/gal · ${stop.gallons} gal · $${stop.cost.toFixed(2)}`
+                );
+                markers.push(marker);
+            });
+
+            document.getElementById("summary").innerHTML = `
+                <p class="stat"><strong>${plan.route.distance_miles.toFixed(1)} mi</strong> driving distance</p>
+                <p class="stat"><strong>$${plan.total_fuel_cost.toFixed(2)}</strong> fuel cost</p>
+                <p class="stat"><strong>${plan.total_gallons_purchased.toFixed(2)} gal</strong> purchased</p>
+            `;
+            const stops = document.getElementById("stops");
+            if (!plan.fuel_stops.length) {
+                stops.innerHTML = "";
+                document.getElementById("summary").innerHTML += "<p>No fuel stops needed. The starting tank covers this trip.</p>";
+                return;
+            }
+            stops.innerHTML = plan.fuel_stops.map((stop) => `
+                <li>
+                    <strong>${stop.name}</strong><br>
+                    ${stop.city}, ${stop.state} · mile ${stop.route_position_miles}<br>
+                    $${stop.retail_price.toFixed(3)}/gal · ${stop.gallons} gal · $${stop.cost.toFixed(2)}
+                </li>
+            `).join("");
+        }
+
+        async function planRoute(start, finish) {
+            const status = document.getElementById("status");
+            status.textContent = "Planning route...";
+            status.className = "stat";
+            const response = await fetch("/api/route/", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ start, finish })
+            });
+            const payload = await response.json();
+            if (!response.ok) {
+                throw new Error(payload.message || "Unable to plan this route.");
+            }
+            status.textContent = planSummary(payload);
+            renderPlan(payload);
+        }
+
+        function planSummary(plan) {
+            const cacheNote = plan.cached ? " Cached result." : "";
+            return `${plan.start.label} to ${plan.finish.label}.${cacheNote}`;
+        }
+
+        document.getElementById("route-form").addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const start = document.getElementById("start").value;
+            const finish = document.getElementById("finish").value;
+            try {
+                await planRoute(start, finish);
+            } catch (error) {
+                const status = document.getElementById("status");
+                status.textContent = error.message;
+                status.className = "stat error";
+            }
+        });
+
+        window.addEventListener("resize", () => map.invalidateSize());
+
+        planRoute(
+            document.getElementById("start").value,
+            document.getElementById("finish").value
+        ).catch((error) => {
+            const status = document.getElementById("status");
+            status.textContent = error.message;
+            status.className = "stat error";
+        });
+    </script>
+</body>
+</html>

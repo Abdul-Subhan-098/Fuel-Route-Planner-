@@ -1,25 +1,19 @@
-
 from rest_framework import serializers
 
 
 class RouteRequestSerializer(serializers.Serializer):
-    start_location = serializers.CharField(
-        max_length=255,
-        trim_whitespace=True
-    )
-
-    end_location = serializers.CharField(
-        max_length=255,
-        trim_whitespace=True
-    )
+    start = serializers.JSONField()
+    finish = serializers.JSONField()
 
     def validate(self, attrs):
-        if (
-            attrs["start_location"].casefold()
-            == attrs["end_location"].casefold()
-        ):
+        start = attrs.get("start")
+        finish = attrs.get("finish")
+        if start in (None, "", [], {}):
             raise serializers.ValidationError(
-                "Start and destination locations must be different."
+                {"start": "Start location is required."}
             )
-
+        if finish in (None, "", [], {}):
+            raise serializers.ValidationError(
+                {"finish": "Finish location is required."}
+            )
         return attrs

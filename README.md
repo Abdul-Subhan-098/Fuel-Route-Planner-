@@ -15,6 +15,24 @@ The vehicle has a **500-mile range** and averages **10 miles per gallon**. Fuel 
 
 Open `/` or `/api/route/map/?start=Chicago, IL&finish=Dallas, TX` to see the route and numbered fuel stops on a Leaflet map.
 
+## Screenshots
+
+Chicago to Milwaukee, 100.3 miles, no fuel stop:
+
+![Chicago to Milwaukee route with no fuel stops](docs/screenshots/chicago-milwaukee.png)
+
+Chicago to Dallas, 966.3 miles, 2 fuel stops, $134.92:
+
+![Chicago to Dallas route with fuel stops](docs/screenshots/chicago-dallas.png)
+
+Los Angeles to Dallas, 1455.4 miles, 3 fuel stops, $267.25:
+
+![Los Angeles to Dallas route with fuel stops](docs/screenshots/los-angeles-dallas.png)
+
+New York to Los Angeles, 2805.2 miles, 6 fuel stops, $705.13:
+
+![New York to Los Angeles route with fuel stops](docs/screenshots/new-york-los-angeles.png)
+
 ## Assumptions
 
 - The tank starts full. The starting 50 gallons are not billed.

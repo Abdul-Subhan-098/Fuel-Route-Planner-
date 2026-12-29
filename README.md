@@ -23,13 +23,6 @@ Chicago to Milwaukee, 100.3 miles, no fuel stop:
 
 Chicago to Dallas, 966.3 miles, 2 fuel stops, $134.92:
 
-![Chicago to Dallas route with fuel stops](docs/screenshots/chicago-dallas.png)
-
-Los Angeles to Dallas, 1455.4 miles, 3 fuel stops, $267.25:
-
-![Los Angeles to Dallas route with fuel stops](docs/screenshots/los-angeles-dallas.png)
-
-New York to Los Angeles, 2805.2 miles, 6 fuel stops, $705.13:
 
 ![New York to Los Angeles route with fuel stops](docs/screenshots/new-york-los-angeles.png)
 
